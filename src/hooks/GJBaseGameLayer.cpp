@@ -73,7 +73,7 @@ class $modify(ScarletGJBaseGameLayer, GJBaseGameLayer) {
 
                 for (auto i = 0; i < index; i++) {
                     auto orb = static_cast<RingObject*>(player->m_touchingRings->objectAtIndex(i));
-                    if (orb->m_objectType == GameObjectType::DashRing && clickGreenDash) {
+                   if ((orb->m_objectType == GameObjectType::DashRing || orb->m_objectType == GameObjectType::GravityDashRing) && clickGreenDash) {
                         fakeInput.m_isPush = false;
                         #ifndef GEODE_IS_ANDROID
                         m_queuedButtons.insert(m_queuedButtons.begin(), fakeInput);
