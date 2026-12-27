@@ -41,7 +41,7 @@ static void gapSpamTick(GJBaseGameLayer* bgl, PlayerObject* player, bool buttonS
     // needs both sides of a gap, otherwise leave control to you
     if (!hasFloor || !hasCeiling) return;
 
-    float middle = (floor + ceiling) / 2.f;
+float middle = (floor + ceiling) / 2.f + 4.f;
     bool holding = player->m_holdingButtons[1];
     bool wantHold;
     if (pos.y < middle - gapSpamThreshold) wantHold = !player->m_isUpsideDown;
