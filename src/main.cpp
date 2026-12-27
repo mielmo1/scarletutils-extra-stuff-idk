@@ -1,6 +1,10 @@
 
 #include <Geode/Geode.hpp>
 #include "includes.hpp"
+
+extern bool gapSpam;
+extern double gapSpamThreshold;
+extern double gapSpamLookahead;
 #include <imgui-cocos.hpp>
 #include <imgui.h>
 
@@ -393,6 +397,10 @@ $on_mod(Loaded) {
               }
               ImGui::EndPopup();
             }
+
+            ImGui::Checkbox("Moving Wave Gap Spam", &gapSpam);
+            ImGui::InputDouble("Threshold##gap", &gapSpamThreshold, 0.0, 0.0, "%.2f");
+            ImGui::InputDouble("Lookahead##gap", &gapSpamLookahead, 0.0, 0.0, "%.1f");
 
             ImGui::Checkbox("Autoclicker P1", &autoclickerP1);
             if (ImGui::IsItemEdited()) {
