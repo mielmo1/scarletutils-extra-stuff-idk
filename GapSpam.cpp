@@ -1,6 +1,6 @@
 // Moving wave gap spam: finds the nearest block/hazard above and below the wave
 // every tick, then steers toward the midpoint and spams while close to it.
-// Swift-clicks Pink Dash Orbs (ID 1751) when touched and continues normal gap spam.
+// Swift-clicks Pink Dash (1751), Blue (84), and Green (1022) orbs, and maintains gravity.
 #include <algorithm>
 #include <Geode/Geode.hpp>
 #include "../updater/updater.hpp"
@@ -12,16 +12,38 @@ double gapSpamThreshold = 5.0;  // half-height of the spam band, in units
 double gapSpamOffset = 6.0;     // positive moves the target up
 double gapSpamLookahead = 45.0; // how far ahead to scan (30 = one block)
 
-static void gapSpamTick(GJBaseGameLayer* bgl, PlayerObject* player, bool buttonSide) {
-    if (!player || !player->m_isDart || player->m_isDead) return;
+static bool lastGravityP1 = false;
+static bool lastGravityP2 = false;
+static bool initializedP1 = false;
+static bool initializedP2 = false;
+
+static void gapSpamTick(GJBaseGameLayer* bgl, PlayerObject* player, bool buttonSide, bool& lastGravity, bool& initialized) {
+    if (!player || player->m_isDead) return;
 
     auto pos = player->getPosition();
+
+    // Reset tracked gravity at the start of a run/attempt
+    if (!initialized || pos.x <= 5.f) {
+        lastGravity = player->m_isUpsideDown;
+        initialized = true;
+    }
+
+    if (!player->m_isDart) {
+        lastGravity = player->m_isUpsideDown;
+        return;
+    }
+
+    // Built-in Maintain Gravity: prevent gravity portals or orbs from flipping the wave
+    if (player->m_isUpsideDown != lastGravity) {
+        player->flipGravity(lastGravity, true);
+    }
+
     auto playerRect = player->getObjectRect();
     float left = pos.x - 5.f;
     float right = pos.x + static_cast<float>(gapSpamLookahead);
     float floor = -1.0e9f, ceiling = 1.0e9f;
     bool hasFloor = false, hasCeiling = false;
-    bool hitPinkDash = false;
+    bool hitTargetOrb = false;
 
     for (auto obj : CCArrayExt<GameObject*>(bgl->m_objects)) {
         if (obj->m_isGroupDisabled) continue;
@@ -30,12 +52,13 @@ static void gapSpamTick(GJBaseGameLayer* bgl, PlayerObject* player, bool buttonS
 
         auto rect = obj->getObjectRect();
 
-        // Check for Pink Dash Orb (ID 1751) overlapping the player's hitbox
-        if (obj->m_objectID == 1751) {
+        // Check for Pink Dash (1751), Blue (84), or Green (1022) orbs overlapping the player's hitbox
+        int id = obj->m_objectID;
+        if (id == 1751 || id == 84 || id == 1022) {
             if (rect.intersectsRect(playerRect)) {
                 auto ring = typeinfo_cast<RingObject*>(obj);
                 if (!ring || !ring->m_hasBeenActivated) {
-                    hitPinkDash = true;
+                    hitTargetOrb = true;
                 }
             }
             continue;
@@ -56,8 +79,8 @@ static void gapSpamTick(GJBaseGameLayer* bgl, PlayerObject* player, bool buttonS
 
     bool holding = player->m_holdingButtons[1];
 
-    // Swift-click Pink Dash Orb (1751) and immediately release so normal gap spam resumes
-    if (hitPinkDash) {
+    // Swift-click Pink Dash (1751), Blue (84), or Green (1022) orb and immediately release
+    if (hitTargetOrb) {
         if (holding) {
             bgl->queueButton((int)PlayerButton::Jump, false, buttonSide, 0.0);
         }
@@ -82,11 +105,15 @@ static void gapSpamTick(GJBaseGameLayer* bgl, PlayerObject* player, bool buttonS
 $execute {
     ScarletUtils::UpdateHook::preTps([](bool) {
         auto bgl = GJBaseGameLayer::get();
-        if (!gapSpam || !bgl || !PlayLayer::get()) return;
+        if (!gapSpam || !bgl || !PlayLayer::get()) {
+            initializedP1 = false;
+            initializedP2 = false;
+            return;
+        }
 
         bool flip = GameManager::sharedState()->getGameVariable(GameVar::Flip2PlayerControls);
-        gapSpamTick(bgl, bgl->m_player1, flip);
-        if (bgl->m_gameState.m_isDualMode) gapSpamTick(bgl, bgl->m_player2, !flip);
+        gapSpamTick(bgl, bgl->m_player1, flip, lastGravityP1, initializedP1);
+        if (bgl->m_gameState.m_isDualMode)
+            gapSpamTick(bgl, bgl->m_player2, !flip, lastGravityP2, initializedP2);
     });
 }
-
